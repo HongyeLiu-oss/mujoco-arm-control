@@ -1,10 +1,12 @@
-// Day 1 最小示例：加载 MuJoCo 模型，跑 100 步仿真，打印关节角/关节速度。
+// Day 1 最小示例：加载 MuJoCo 模型，读关节状态，发控制量，跑 1000 步仿真。
 // 编译见同目录 CMakeLists.txt；运行：./hello_mujoco <panda.xml 的路径>
 //
-// 说明：
-//   - 这里的 m->qpos / m->qvel / m->ctrl 是控制量数组，后续几天你会一直和它们打交道。
-//   - Menagerie 的机器人模型默认可能没有地面，加载后自由落体是正常现象，Day 8 再加桌面/方块场景。
+// 关键点：
+//   - m->qpos / m->qvel / m->ctrl 是状态与控制量的入口。
+//   - Panda 有 7 个臂关节执行器 + 1 个夹爪执行器，前 7 个是位置伺服：
+//     ctrl[i] 就是第 i 个关节的目标角度（弧度）。
 #include <mujoco/mujoco.h>
+#include <cmath>
 #include <cstdio>
 #include <iostream>
 
@@ -22,15 +24,32 @@ int main(int argc, char** argv) {
   }
   mjData* d = mj_makeData(m);
 
-  for (int i = 0; i < 100; ++i) {
-    // 简单阻尼控制器：给每个自由度一个与速度相反的控制量，让机械臂逐渐停下。
-    // nu 是控制量维度，nv 是速度维度，二者相等时才能逐项对应。
-    if (m->nu == m->nv) {
-      mju_scl(d->ctrl, d->qvel, -0.1, m->nv);
+  // 用模型自带的 home 关键帧作为初始姿态（若无则用默认零位）
+  if (m->nkey > 0) mj_resetDataKeyframe(m, d, 0);
+
+  // 末端 body 的 id：Panda 模型里叫 hand
+  int hand = mj_name2id(m, mjOBJ_BODY, "hand");
+
+  std::printf("nq=%d nv=%d nu=%d  dt=%.4f\n", m->nq, m->nv, m->nu, m->opt.timestep);
+  std::printf("初始 qpos[0]=%.4f qpos[3]=%.4f\n", d->qpos[0], d->qpos[3]);
+
+  const double PI = 3.14159265358979;
+  for (int i = 0; i < 1000; ++i) {
+    // 让 joint1 做 1Hz、±0.4rad 的正弦摆动（ctrl[0] 是 joint1 的目标角，单位弧度）
+    if (m->nu >= 1) {
+      d->ctrl[0] = 0.4 * std::sin(2.0 * PI * 1.0 * d->time);
     }
     mj_step(m, d);
-    std::printf("step=%d  t=%.3f  qpos[0]=%.4f  qvel[0]=%.4f\n",
-                i, d->time, d->qpos[0], d->qvel[0]);
+
+    if (i % 100 == 0) {
+      std::printf("step=%4d  t=%.3f  qpos[0]=%.4f  ctrl[0]=%.4f",
+                  i, d->time, d->qpos[0], d->ctrl[0]);
+      if (hand >= 0) {
+        std::printf("  hand=(%.3f, %.3f, %.3f)",
+                    d->xpos[3 * hand], d->xpos[3 * hand + 1], d->xpos[3 * hand + 2]);
+      }
+      std::printf("\n");
+    }
   }
 
   mj_deleteData(d);

@@ -12,7 +12,7 @@
 
 ## 进度
 
-- [ ] Day 1 环境跑通，`hello_mujoco`
+- [x] Day 1 环境跑通，`hello_mujoco`
 - [ ] Day 3 正运动学 FK
 - [ ] Day 4 雅可比 + 数值 IK
 - [ ] Day 5 轨迹插值
@@ -22,20 +22,26 @@
 
 ## 快速开始
 
+环境：macOS（Apple Silicon）+ Xcode Command Line Tools + CMake。
+
 ```sh
-# 1. 下载 MuJoCo 预编译包（macOS arm64）并解压，把路径填进 CMakeLists.txt 的 MUJOCO_DIR
-#    https://github.com/google-deepmind/mujoco/releases
+# 1. 装 MuJoCo（pip 包自带 C++ 头文件与库）
+pip install mujoco
 
-# 2. 下载模型库
-git clone https://github.com/google-deepmind/mujoco_menagerie
+# 2. 拉模型库（Franka Panda 在 franka_emika_panda/panda.xml）
+git clone --depth 1 https://github.com/google-deepmind/mujoco_menagerie
 
-# 3. 构建
+# 3. 构建（CMakeLists.txt 自动从 pip 包里定位 MuJoCo）
 mkdir -p build && cd build
-cmake .. && make
+cmake .. && cmake --build .
 
-# 4. 运行（模型文件名以仓库实际为准）
-./hello_mujoco ../mujoco_menagerie/franka_emika/panda/panda.xml
+# 4. 运行
+./hello_mujoco ../mujoco_menagerie/franka_emika_panda/panda.xml
 ```
+
+看到 `qpos[0]` 随 `ctrl[0]` 正弦摆动、`hand` 坐标变化 → Day 1 通过。
+
+> 自动定位失败时可手动指定：`cmake .. -DMUJOCO_DIR=$(python3 -c "import mujoco,os;print(os.path.dirname(mujoco.__file__))")`
 
 ## 说明
 
